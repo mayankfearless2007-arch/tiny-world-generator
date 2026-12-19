@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f1e7">
+  <title>Little Atlas — Tiny World Generator</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #253c37;
+      --muted: #71817a;
+      --paper: #fbf8f1;
+      --line: #e8e1d4;
+      --green: #2f6955;
+      --green-dark: #214f40;
+      --gold: #efbd65;
+      --shadow: 0 18px 55px rgb(49 63 48 / 10%);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse at 12% 12%, rgb(240 220 181 / 35%), transparent 29rem),
+        radial-gradient(ellipse at 95% 4%, rgb(205 224 207 / 48%), transparent 34rem),
+        #f6f1e7;
+      font: 16px/1.5 ui-rounded, "Avenir Next", Avenir, "Segoe UI", sans-serif;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .page {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 28px 0 42px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink);
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -.02em;
+      text-decoration: none;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 35px;
+      height: 35px;
+      place-items: center;
+      border-radius: 12px;
+      background: #dce8d7;
+      font-size: 19px;
+    }
+
+    .offline-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border: 1px solid #e4e6d9;
+      border-radius: 999px;
+      color: #64746a;
+      background: rgb(255 255 255 / 54%);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .offline-pill::before {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #77a879;
+      content: "";
+    }
+
+    .intro {
+      max-width: 690px;
+      margin: 0 auto 27px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      margin: 0 0 7px;
+      color: #718c70;
+      font-size: 11px;
+      font-weight: 850;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(35px, 6vw, 55px);
+      font-weight: 600;
+      letter-spacing: -.055em;
+      line-height: 1.08;
+    }
+
+    .intro-copy {
+      max-width: 490px;
+      margin: 12px auto 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 292px;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .map-card, .side-card {
+      overflow: hidden;
+      border: 1px solid rgb(232 225 212 / 85%);
+      border-radius: 22px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+
+    .map-card { min-width: 0; }
+
+    .map-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 17px 20px 14px;
+    }
+
+    .map-title {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -.02em;
+    }
+
+    .seed-label {
+      color: #879087;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+    }
+
+    .seed-value {
+      margin-left: 5px;
+      color: #52665a;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: .04em;
+      text-transform: none;
+    }
+
+    .map-wrap {
+      position: relative;
+      margin: 0 12px;
+      overflow: hidden;
+      border: 1px solid #dfe9df;
+      border-radius: 15px;
+      background:
+        radial-gradient(ellipse at 50% 50%, #b4d7cf 0, #9fc9c3 58%, #90bdb8 100%);
+    }
+
+    .map-wrap::after {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: inset 0 0 28px rgb(53 103 101 / 11%);
+      content: "";
+      pointer-events: none;
+    }
+
+    #worldMap {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 510px;
+    }
+
+    .map-rim {
+      fill: none;
+      stroke: rgb(242 239 217 / 46%);
+      stroke-dasharray: 2 7;
+      stroke-linecap: round;
+      stroke-width: 1.5;
+    }
+
+    .map-location { cursor: pointer; }
+
+    .map-location .marker-shadow {
+      fill: rgb(39 62 52 / 16%);
+      transform: translateY(3px);
+    }
+
+    .map-location .marker {
+      fill: #fffaf0;
+      stroke: #536f56;
+      stroke-width: 1.6;
+      transition: transform 140ms ease, fill 140ms ease;
+    }
+
+    .map-location .marker-icon {
+      fill: #334d40;
+      font-family: "Segoe UI Symbol", "Apple Color Emoji", sans-serif;
+      font-size: 12px;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+
+    .map-location:hover .marker,
+    .map-location:focus-visible .marker,
+    .map-location.is-selected .marker {
+      fill: #ffe4a8;
+      transform: translateY(-2px);
+    }
+
+    .map-location:focus { outline: none; }
+
+    .map-location:focus-visible .focus-ring {
+      fill: none;
+      stroke: #fff;
+      stroke-width: 2;
+    }
+
+    .map-location .map-label {
+      fill: #344b3d;
+      font-family: ui-rounded, "Avenir Next", Avenir, "Segoe UI", sans-serif;
+      font-size: 9px;
+      font-weight: 800;
+      paint-order: stroke;
+      stroke: #f7f1df;
+      stroke-linejoin: round;
+      stroke-width: 3px;
+      text-anchor: middle;
+      pointer-events: none;
+    }
+
+    .map-caption {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 20px 15px;
+      color: #899188;
+      font-size: 11px;
+    }
+
+    .side-card {
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+    }
+
+    .side-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 15px;
+    }
+
+    .side-heading h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: -.015em;
+    }
+
+    .place-count {
+      color: #8a9388;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .place-list {
+      display: grid;
+      gap: 7px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .place-button {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 9px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+      transition: background 140ms ease, border-color 140ms ease;
+    }
+
+    .place-button:hover, .place-button:focus-visible {
+      border-color: #e7e5d7;
+      background: #f2f2e7;
+      outline: none;
+    }
+
+    .place-button[aria-current="true"] {
+      border-color: #dfe7d4;
+      background: #eef2e7;
+    }
+
+    .place-emoji {
+      display: grid;
+      width: 33px;
+      height: 33px;
+      flex: 0 0 33px;
+      place-items: center;
+      border-radius: 10px;
+      background: #e8eddf;
+      font-size: 16px;
+    }
+
+    .place-name {
+      display: block;
+      overflow: hidden;
+      color: #3b5145;
+      font-size: 12px;
+      font-weight: 800;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .place-biome {
+      display: block;
+      color: #8a9388;
+      font-size: 10px;
+    }
+
+    .place-detail {
+      min-height: 110px;
+      margin-top: auto;
+      padding: 15px 14px;
+      border: 1px solid #ebe6d9;
+      border-radius: 15px;
+      background: #f8f5ec;
+    }
+
+    .detail-kicker {
+      margin: 0 0 5px;
+      color: #8a957f;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .detail-title {
+      margin: 0 0 4px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .detail-copy {
+      margin: 0;
+      color: #748077;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 13px;
+      margin: 16px 3px 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .legend li {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #7e8a80;
+      font-size: 10px;
+    }
+
+    .swatch {
+      width: 9px;
+      height: 9px;
+      border: 1px solid rgb(48 69 55 / 10%);
+      border-radius: 3px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: minmax(140px, 1fr) auto;
+      gap: 9px;
+      margin-top: 16px;
+    }
+
+    .seed-input {
+      width: 100%;
+      min-width: 0;
+      padding: 11px 12px;
+      border: 1px solid #e3e3d8;
+      border-radius: 12px;
+      color: var(--ink);
+      background: #fffdf7;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .seed-input:focus {
+      border-color: #8eaa85;
+      box-shadow: 0 0 0 3px rgb(142 170 133 / 18%);
+    }
+
+    .generate-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 12px;
+      color: #fffdf4;
+      background: var(--green);
+      box-shadow: 0 4px 10px rgb(47 105 85 / 18%);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+      transition: background 140ms ease, transform 140ms ease;
+    }
+
+    .generate-button:hover { background: var(--green-dark); }
+    .generate-button:active { transform: translateY(1px); }
+    .generate-button:focus-visible { outline: 3px solid #9db794; outline-offset: 3px; }
+
+    .dice { font-size: 16px; }
+
+    .help-note {
+      margin: 8px 0 0;
+      color: #9aa198;
+      font-size: 10px;
+    }
+
+    .footer {
+      display: flex;
+      justify-content: center;
+      gap: 7px;
+      margin-top: 22px;
+      color: #929b91;
+      font-size: 11px;
+    }
+
+    .footer strong { color: #748879; font-weight: 700; }
+
+    @media (max-width: 760px) {
+      .page { width: min(620px, calc(100% - 28px)); padding-top: 18px; }
+      .topbar { margin-bottom: 22px; }
+      .intro { margin-bottom: 21px; }
+      .workspace { grid-template-columns: 1fr; }
+      .side-card { min-height: auto; }
+      .place-detail { margin-top: 16px; }
+      #worldMap { max-height: none; }
+    }
+
+    @media (max-width: 440px) {
+      .offline-pill { padding: 6px 9px; font-size: 10px; }
+      .map-toolbar { padding: 14px 14px 12px; }
+      .map-wrap { margin: 0 8px; }
+      .map-caption { padding: 9px 13px 13px; font-size: 10px; }
+      .side-card { padding: 16px; }
+      .controls { grid-template-columns: minmax(100px, 1fr) auto; gap: 7px; }
+      .generate-button { padding: 10px 12px; }
+      .legend { gap: 7px 10px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Little Atlas home">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <span>little atlas</span>
+      </a>
+      <span class="offline-pill">Made just for you · works offline</span>
+    </header>
+
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">A pocket-sized place to get lost</p>
+      <h1 id="page-title">Somewhere, suddenly.</h1>
+      <p class="intro-copy">A tiny island with its own shores, stories, and secret corners. Give it a seed, or let the tides decide.</p>
+    </section>
+
+    <section class="workspace" aria-label="Island map generator">
+      <article class="map-card" aria-labelledby="island-name">
+        <div class="map-toolbar">
+          <h2 class="map-title" id="island-name">Making a little island…</h2>
+          <span class="seed-label">Seed <span class="seed-value" id="seedDisplay">—</span></span>
+        </div>
+        <div class="map-wrap">
+          <svg id="worldMap" viewBox="0 0 728 504" role="img" aria-labelledby="mapTitle mapDescription">
+            <title id="mapTitle">Generated island map</title>
+            <desc id="mapDescription">An island with colored terrain and clickable named places.</desc>
+            <g id="terrain"></g>
+            <g id="locations"></g>
+          </svg>
+        </div>
+        <div class="map-caption">
+          <span>Click a little marker to explore</span>
+          <span>North is up <span aria-hidden="true">↑</span></span>
+        </div>
+      </article>
+
+      <aside class="side-card" aria-label="Island places and controls">
+        <div class="side-heading">
+          <h2>Places to wander</h2>
+          <span class="place-count" id="placeCount">0 places</span>
+        </div>
+        <ul class="place-list" id="placeList" aria-label="Island locations"></ul>
+
+        <section class="place-detail" id="placeDetail" aria-live="polite" aria-atomic="true">
+          <p class="detail-kicker" id="detailKicker">A note from the island</p>
+          <h3 class="detail-title" id="detailTitle">Choose a place</h3>
+          <p class="detail-copy" id="detailCopy">Every little marker has a story. Pick one to see what’s waiting there.</p>
+        </section>
+
+        <ul class="legend" aria-label="Map biomes">
+          <li><span class="swatch" style="background:#b4d7cf"></span>Sea</li>
+          <li><span class="swatch" style="background:#e8c981"></span>Shore</li>
+          <li><span class="swatch" style="background:#9dbc83"></span>Meadow</li>
+          <li><span class="swatch" style="background:#688d68"></span>Forest</li>
+          <li><span class="swatch" style="background:#a9aa88"></span>Highland</li>
+        </ul>
+
+        <form class="controls" id="seedForm">
+          <label class="sr-only" for="seedInput">Island seed</label>
+          <input class="seed-input" id="seedInput" name="seed" type="text" maxlength="24" placeholder="Type a seed…" autocomplete="off">
+          <button class="generate-button" type="submit"><span class="dice" aria-hidden="true">⟳</span>New island</button>
+        </form>
+        <p class="help-note">Same seed, same island. Leave blank for a surprise.</p>
+      </aside>
+    </section>
+
+    <footer class="footer"><span>Made of <strong>noise, nature &amp; a little wonder</strong></span><span aria-hidden="true">·</span><span>No two seeds alike</span></footer>
+  </main>
+
+  <style>
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+  </style>
+
+  <script>
+    "use strict";
+
+    const MAP = { cols: 26, rows: 18, tile: 28 };
+    const PALETTES = {
+      deep: ["#92bdb8", "#99c3bb", "#8db7b2"],
+      shallow: ["#a9d0c4", "#b2d8ca", "#a3cdbf"],
+      beach: ["#e8c981", "#f0d998", "#e4c47a"],
+      meadow: ["#9dbc83", "#a8c68d", "#92b77d"],
+      forest: ["#688d68", "#73966d", "#638562"],
+      highland: ["#a9aa88", "#b7b394", "#a09f7d"],
+      peak: ["#ded7bd", "#e7dfc9", "#d4ceb5"]
+    };
+
+    const PLACES = [
+      {
+        kind: "harbor", biome: "beach", icon: "⚓", label: "Harbor",
+        names: ["Pipwick", "Mallow Bay", "Little Gull", "Tidecup", "Pebble Quay"],
+        story: ["A handful of painted boats bob here all day. The baker leaves warm buns on the pier for anyone who arrives hungry.",
+          "The water is calm enough to see the clouds looking back. At dusk, the old bell rings once for every boat coming home.",
+          "A tiny harbor with a big welcome. Locals say the tide brings one curious shell to the dock every morning."]
+      },
+      {
+        kind: "village", biome: "meadow", icon: "⌂", label: "Village",
+        names: ["Bramblewick", "Clover End", "Mossbell", "Honeyfield", "Wren's Rest"],
+        story: ["Round-roofed cottages lean toward a common garden. Nobody remembers who planted the enormous pear tree in the middle.",
+          "The village clock runs seven minutes slow on purpose. It gives everyone a little more time for tea.",
+          "A few snug homes tucked among clover. Follow the smell of cinnamon to find the Saturday market."]
+      },
+      {
+        kind: "grove", biome: "forest", icon: "✿", label: "Whisperwood",
+        names: ["Whisperwood", "Fernhush", "Mosslight Grove", "The Green Quiet", "Foxglove Nook"],
+        story: ["These old trees make a soft sound when the wind turns east. A fox has claimed the sunniest patch for afternoon naps.",
+          "Mushrooms glow here after rain. If you sit quietly, the birds may decide you are part of the scenery.",
+          "A winding path disappears beneath the ferns, then always finds its way back to the same friendly oak."]
+      },
+      {
+        kind: "lookout", biome: "highland", icon: "✧", label: "Lookout",
+        names: ["Cloudcap", "The Kind Peak", "Starling Rise", "Softstone Hill", "Sky Pocket"],
+        story: ["From up here the whole island fits in one glance. Someone has left a little wooden telescope pointed at the moon.",
+          "The grass grows short and silver in the breeze. On clear nights, you can count the boats by their lanterns.",
+          "A gentle hill with a view that makes the sea feel like a very large, very patient friend."]
+      },
+      {
+        kind: "lighthouse", biome: "beach", icon: "⌁", label: "Lighthouse",
+        names: ["Lantern Point", "Brightwater", "Beacon on the Bend", "Glowrock", "The Far Light"],
+        story: ["The lighthouse keeper paints tiny stars around the door each winter. The lamp can be seen from every shore.",
+          "Its warm beam sweeps over the water each night. Inside, there is always a kettle on and a map of places not yet found.",
+          "Built on a curl of pale sand, this little beacon has guided home more than a few daydreaming sailors."]
+      },
+      {
+        kind: "camp", biome: "forest", icon: "⌂", label: "Camp",
+        names: ["Acorn Camp", "Pinecone Hollow", "Sleepy Lanterns", "Foxfire Clearing", "The Blanket Fort"],
+        story: ["A ring of smooth stones marks the firepit. Someone has hung a kettle above it and left a stack of storybooks nearby.",
+          "The best place on the island to watch fireflies. The moss is soft, and the night sounds like a lullaby.",
+          "A well-loved clearing with room for one more tent. The trees keep the rain off and the secrets in."]
+      }
+    ];
+
+    const terrainGroup = document.getElementById("terrain");
+    const locationGroup = document.getElementById("locations");
+    const placeList = document.getElementById("placeList");
+    const seedInput = document.getElementById("seedInput");
+    let activePlaces = [];
+
+    function hashSeed(text) {
+      let hash = 2166136261;
+      for (let i = 0; i < text.length; i++) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      return hash >>> 0;
+    }
+
+    function makeRandom(seed) {
+      let state = seed >>> 0;
+      return function random() {
+        state += 0x6D2B79F5;
+        let value = state;
+        value = Math.imul(value ^ (value >>> 15), value | 1);
+        value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+        return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function valueNoise(x, y, random) {
+      const x0 = Math.floor(x);
+      const y0 = Math.floor(y);
+      const tx = smooth(x - x0);
+      const ty = smooth(y - y0);
+      const top = mix(noisePoint(x0, y0, random), noisePoint(x0 + 1, y0, random), tx);
+      const bottom = mix(noisePoint(x0, y0 + 1, random), noisePoint(x0 + 1, y0 + 1, random), tx);
+      return mix(top, bottom, ty);
+    }
+
+    function noisePoint(x, y, random) {
+      const value = Math.sin(x * 127.1 + y * 311.7 + random.noiseOffset) * 43758.5453;
+      return (value - Math.floor(value)) * 2 - 1;
+    }
+
+    function smooth(value) { return value * value * (3 - 2 * value); }
+    function mix(a, b, amount) { return a + (b - a) * amount; }
+
+    function makeTerrain(seed) {
+      const random = makeRandom(hashSeed(seed));
+      random.noiseOffset = random() * 1000;
+      const cells = [];
+
+      for (let y = 0; y < MAP.rows; y++) {
+        for (let x = 0; x < MAP.cols; x++) {
+          const nx = (x + 0.5 - MAP.cols / 2) / (MAP.cols * 0.43);
+          const ny = (y + 0.5 - MAP.rows / 2) / (MAP.rows * 0.43);
+          const distance = Math.sqrt(nx * nx + ny * ny);
+          const broad = valueNoise(x / 5.2, y / 4.7, random) * 0.21;
+          const detail = valueNoise(x / 2.4, y / 2.8, random) * 0.075;
+          const height = 1 - distance + broad + detail;
+          let biome = "deep";
+
+          if (height > -0.23) biome = "shallow";
+          if (height > -0.055) biome = "beach";
+          if (height > 0.035) biome = "meadow";
+          if (height > 0.31 && valueNoise(x / 2.8 + 23, y / 2.8 - 19, random) > -0.28) biome = "forest";
+          if (height > 0.48) biome = "highland";
+          if (height > 0.68) biome = "peak";
+
+          const cell = { x, y, biome, height, colorIndex: Math.floor(random() * 3) };
+          cells.push(cell);
+        }
+      }
+      return { cells, random };
+    }
+
+    function drawTerrain(cells) {
+      const tile = MAP.tile;
+      const paths = [];
+      for (const cell of cells) {
+        const x = cell.x * tile;
+        const y = cell.y * tile;
+        const inset = cell.biome === "deep" ? 0 : 1;
+        const palette = PALETTES[cell.biome];
+        const fill = palette[cell.colorIndex];
+        const radius = cell.biome === "deep" ? 0 : 4;
+        paths.push(`<rect x="${x + inset}" y="${y + inset}" width="${tile - inset * 2}" height="${tile - inset * 2}" rx="${radius}" fill="${fill}"/>`);
+      }
+      terrainGroup.innerHTML = paths.join("") +
+        `<ellipse class="map-rim" cx="364" cy="252" rx="322" ry="218"/>`;
+    }
+
+    function pickPlaces(cells, random) {
+      const places = [];
+      const occupied = new Set();
+      const byBiome = new Map();
+      for (const cell of cells) {
+        if (!byBiome.has(cell.biome)) byBiome.set(cell.biome, []);
+        byBiome.get(cell.biome).push(cell);
+      }
+
+      for (const template of PLACES) {
+        const options = (byBiome.get(template.biome) || []).filter(cell => {
+          const key = `${cell.x},${cell.y}`;
+          return !occupied.has(key) &&
+            cell.x > 1 && cell.x < MAP.cols - 2 &&
+            cell.y > 1 && cell.y < MAP.rows - 2;
+        });
+        if (!options.length) continue;
+
+        const cell = options[Math.floor(random() * options.length)];
+        occupied.add(`${cell.x},${cell.y}`);
+        const name = template.names[Math.floor(random() * template.names.length)];
+        const story = template.story[Math.floor(random() * template.story.length)];
+        places.push({
+          ...template,
+          id: template.kind,
+          name,
+          story,
+          x: (cell.x + 0.5) * MAP.tile,
+          y: (cell.y + 0.5) * MAP.tile
+        });
+      }
+      return places;
+    }
+
+    function escapeHTML(value) {
+      return value.replace(/[&<>"']/g, character => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[character]);
+    }
+
+    function drawPlaces(places) {
+      locationGroup.innerHTML = places.map(place => `
+        <g class="map-location" data-place="${place.id}" role="button" tabindex="0"
+           aria-label="${escapeHTML(place.name)}, ${place.label}. ${escapeHTML(place.story)}">
+          <circle class="marker-shadow" cx="${place.x}" cy="${place.y}" r="11"/>
+          <circle class="focus-ring" cx="${place.x}" cy="${place.y}" r="14"/>
+          <circle class="marker" cx="${place.x}" cy="${place.y}" r="10"/>
+          <text class="marker-icon" x="${place.x}" y="${place.y + 0.5}">${place.icon}</text>
+          <text class="map-label" x="${place.x}" y="${place.y + 24}">${escapeHTML(place.name)}</text>
+        </g>`).join("");
+    }
+
+    function renderPlaceList(places) {
+      placeList.innerHTML = places.map(place => `
+        <li>
+          <button class="place-button" type="button" data-place="${place.id}">
+            <span class="place-emoji" aria-hidden="true">${place.icon}</span>
+            <span><span class="place-name">${escapeHTML(place.name)}</span><span class="place-biome">${place.label}</span></span>
+          </button>
+        </li>`).join("");
+      document.getElementById("placeCount").textContent = `${places.length} ${places.length === 1 ? "place" : "places"}`;
+    }
+
+    function selectPlace(id) {
+      const place = activePlaces.find(item => item.id === id);
+      if (!place) return;
+
+      document.querySelectorAll("[data-place]").forEach(element => {
+        const isSelected = element.dataset.place === id;
+        if (element.classList.contains("map-location")) {
+          element.classList.toggle("is-selected", isSelected);
+        } else {
+          if (isSelected) element.setAttribute("aria-current", "true");
+          else element.removeAttribute("aria-current");
+        }
+      });
+
+      document.getElementById("detailKicker").textContent = place.label;
+      document.getElementById("detailTitle").textContent = place.name;
+      document.getElementById("detailCopy").textContent = place.story;
+    }
+
+    function generateIsland(seedText) {
+      const cleanSeed = seedText.trim() || `island-${Math.floor(Math.random() * 900000 + 100000)}`;
+      const { cells, random } = makeTerrain(cleanSeed);
+      activePlaces = pickPlaces(cells, random);
+      drawTerrain(cells);
+      drawPlaces(activePlaces);
+      renderPlaceList(activePlaces);
+
+      document.getElementById("island-name").textContent = `${islandName(cleanSeed)} Island`;
+      document.getElementById("seedDisplay").textContent = cleanSeed;
+      document.getElementById("detailKicker").textContent = "A note from the island";
+      document.getElementById("detailTitle").textContent = "Choose a place";
+      document.getElementById("detailCopy").textContent = "Every little marker has a story. Pick one to see what’s waiting there.";
+    }
+
+    function islandName(seed) {
+      const random = makeRandom(hashSeed(seed + "-name"));
+      const first = ["Morrow", "Juniper", "Dapple", "Clover", "Tumble", "Puddle", "Wishing", "Honey", "Fern", "Pebble"];
+      const second = ["tide", "bell", "bloom", "fern", "light", "hollow", "berry", "shore", "moss", "song"];
+      const a = first[Math.floor(random() * first.length)];
+      const b = second[Math.floor(random() * second.length)];
+      return a + b;
+    }
+
+    document.getElementById("seedForm").addEventListener("submit", event => {
+      event.preventDefault();
+      generateIsland(seedInput.value);
+    });
+
+    placeList.addEventListener("click", event => {
+      const button = event.target.closest("[data-place]");
+      if (button) selectPlace(button.dataset.place);
+    });
+
+    locationGroup.addEventListener("click", event => {
+      const marker = event.target.closest("[data-place]");
+      if (marker) selectPlace(marker.dataset.place);
+    });
+
+    locationGroup.addEventListener("keydown", event => {
+      const marker = event.target.closest("[data-place]");
+      if (marker && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        selectPlace(marker.dataset.place);
+      }
+    });
+
+    generateIsland("first-light");
+  </script>
+</body>
+</html>
